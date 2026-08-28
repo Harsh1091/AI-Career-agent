@@ -1,0 +1,122 @@
+{
+  "theme_strategy": {
+    "theme": "dark",
+    "rationale": "Premium AI SaaS product matching the problem statement requirement for 'Dark premium design, near-black background'. Inspired by Linear, Notion, Ramp."
+  },
+  "typography": {
+    "headings": {
+      "font_family": "'Cabinet Grotesk', 'Outfit', sans-serif",
+      "weights": ["light", "bold", "black"],
+      "tracking": "tracking-tight or tracking-tighter",
+      "usage": "Use for all H1-H4. H1 max size text-5xl lg:text-6xl. DO NOT center align."
+    },
+    "body": {
+      "font_family": "'Geist', 'Manrope', 'Inter', sans-serif",
+      "weights": ["normal", "medium"],
+      "tracking": "tracking-normal",
+      "usage": "Use for paragraphs, descriptions, input values. text-sm or text-base."
+    },
+    "mono": {
+      "font_family": "'Geist Mono', 'IBM Plex Mono', monospace",
+      "usage": "Use for numbers, metrics, job match scores, developer-focused stats."
+    },
+    "labels": {
+      "usage": "Uppercase, text-xs, tracking-[0.2em] for overlines and tiny labels."
+    }
+  },
+  "colors": {
+    "background": "#000000",
+    "surface": "#09090B",
+    "surface_hover": "#18181B",
+    "primary": "#4F46E5",
+    "primary_foreground": "#FFFFFF",
+    "secondary": "#27272A",
+    "muted_text": "#A1A1AA",
+    "border": "#27272A",
+    "success": "#10B981",
+    "warning": "#F59E0B",
+    "error": "#EF4444",
+    "accent_gradients": "Subtle gradients using from-indigo-500/10 via-transparent to-transparent. Avoid excessive neon."
+  },
+  "visual_enhancers": {
+    "glassmorphism": "backdrop-blur-xl bg-black/60 border border-white/5 shadow-2xl. Use for sticky headers and modals.",
+    "borders": "1px solid border-white/10 or border-zinc-800. The 'Tracing Beam' effect on featured cards.",
+    "shadows": "Minimal ambient shadows shadow-[0_8px_32px_rgba(0,0,0,0.12)]. Use 1px inner glow/border to define shapes rather than heavy drop shadows.",
+    "textures": "Subtle grain overlays or glowing abstract lines in hero sections to kill digital flatness."
+  },
+  "component_usage": {
+    "cards": "Subtle rounded-xl, flat surface #09090B, 1px border border-white/10. Hover: slight lift (-translate-y-1) and border color darkens/lightens.",
+    "buttons": "Pill-shaped (rounded-full) or subtle rounded-md. Primary: bg-indigo-600 text-white hover:bg-indigo-500. Secondary: bg-white/5 border border-white/10 hover:bg-white/10.",
+    "inputs": "Shadcn components, customized to have bg-black border-white/10 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500.",
+    "toasts": "Use `sonner` for toast notifications. Dark mode styled.",
+    "progress": "Custom stylized progress bars for Match Scores (0-100), using Success/Warning colors dynamically."
+  },
+  "grids": {
+    "bento_grid": "For Dashboards: grid-cols-1 md:grid-cols-4 gap-6. Mix spans (col-span-2, col-span-1) to avoid monotony. Fill all spaces tightly.",
+    "spacing": "Generous spacing. p-6 or p-8 inside cards. Section gaps of py-20 or py-32."
+  },
+  "layouts": {
+    "navigation": "Sticky glass header (z-50) with Logo, 3-5 links, CTA button. Must not be fully transparent. Hides behind backdrop-blur.",
+    "dashboard": "Sidebar layout (w-64) with main content area. Sidebar has bg-[#000000] and border-r border-white/5.",
+    "alignment": "Left-align primarily. Avoid center-aligning large text blocks or dashboard metrics. Optical alignment over mathematical."
+  },
+  "motion": {
+    "hover": "Transition transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease.",
+    "entrance": "Staggered fade-in for lists (Job applications).",
+    "loaders": "Skeleton loaders matching card dimensions with subtle pulse animation (bg-white/5).",
+    "banned": "Do not use 'transition: all'."
+  },
+  "accessibility": {
+    "contrast": "Text must pass 4.5:1 ratio. Muted text on dark bg must not be too dark (use #A1A1AA minimum).",
+    "focus": "Clear focus rings on inputs and buttons (ring-indigo-500).",
+    "testing": "All interactive elements MUST include `data-testid` attribute (e.g., data-testid='login-button')."
+  },
+  "media": {
+    "usage": "Keep images to max 80vh height on mobile. Use subtle black overlay (bg-black/40) if placing text over images.",
+    "hero_overlay": "Max overlay opacity bg-black/50, or gradient overlay."
+  },
+  "libraries": {
+    "icons": "lucide-react (already installed).",
+    "charts": "recharts (already installed) for analytics and dashboard charts. Make sure they use dark theme friendly colors.",
+    "motion": "framer-motion for page transitions and micro-interactions."
+  },
+  "image_urls": {
+    "hero_background": {
+      "url": "https://images.unsplash.com/photo-1654198340681-a2e0fc449f1b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTJ8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGRhcmslMjBnbG93aW5nJTIwbGluZXN8ZW58MHx8fHwxNzg3OTM1NDE5fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract dark glowing lines for the landing page background texture."
+    },
+    "feature_preview": {
+      "url": "https://images.unsplash.com/photo-1525547719571-a2d4ac8945e2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MDV8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBsYXB0b3AlMjBkYXJrfGVufDB8fHx8MTc4NzkzNTQxOXww&ixlib=rb-4.1.0&q=85",
+      "description": "Dark aesthetic professional laptop for feature block or hero."
+    },
+    "integration_logo": {
+      "url": "https://images.pexels.com/photos/21898300/pexels-photo-21898300.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Premium brand logo (Pexels) on dark background to simulate partner integrations."
+    }
+  },
+  "instructions_to_main_agent": [
+    "Build the application strictly as a hybrid_fullstack product. Pages must include Landing, Dashboard, Jobs, Analytics, etc.",
+    "Implement a deep dark theme across the entire application using the provided color tokens. Do not make it gray, use true black or near black (#000000, #050505, #09090B).",
+    "Use pure HTML and Tailwind for marketing pages to allow for aggressive, asymmetric bento layouts.",
+    "Use Shadcn components for interactive dashboard elements (Dropdowns, Tables, Modals), but heavily customize their classes to remove Vercel defaults. Strip generic borders, use 1px border-white/5 instead.",
+    "Avoid generic admin dashboard looks; it must feel like a premium AI SaaS product. Use 'Tracing Beam' borders and 'Crystal Glass' styles.",
+    "Implement all required functionalities: auth, resume upload (with fake processing animation), profile management, real-time job discovery list, kanban/table application tracker.",
+    "Ensure `data-testid` is added to all buttons, links, and forms for end-to-end testing.",
+    "Do NOT use 'inter' or generic sans for headings. Apply the typography guidelines.",
+    "For components using charts, explicitly style them for dark mode using recharts."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Do not converge toward generic outputs. Break the 'AI slop' aesthetic by using asymmetrical bento grids, aggressive spacing, and strong typography contrast.",
+    "Dark colors look good independently without gradients. DO NOT use dark colors as gradients.",
+    "Do not center-align layouts by default, do not use simplistic gradients, avoid uniform styling.",
+    "Create depth through layered z-index hierarchy and glassmorphism (backdrop-blur-xl bg-black/60).",
+    "DO NOT apply universal transition (transition: all). Use specific transitions.",
+    "DO NOT center align the app container. No '.App { text-align: center; }'.",
+    "Use 2-3x more spacing (p-6, p-8, p-12) than feels comfortable.",
+    "Incorporate micro-animations (hover states, focus rings) on every interactive element.",
+    "Use `sonner` for toast notifications.",
+    "NEVER use placeholder domains (via.placeholder.com). Use the provided image_urls or build pure CSS elements.",
+    "Do not use AI assistant Emoji characters (🤖🧠💭) for icons. Use `lucide-react` or similar clean SVG icons.",
+    "DO NOT use complete transparent background in header, overlays, any surface that has content under it."
+  ]
+}

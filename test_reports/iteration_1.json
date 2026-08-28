@@ -1,0 +1,54 @@
+{
+  "summary": "Full first-pass E2E test of AI Career Agent (backend pytest suite + Playwright UI). Backend: 45 tests across auth/playbook checks, resume+profile+settings CRUD, discovery, matching, automation queue, applications tracker, retry, manual status, duplicate protection, dashboard/analytics/career-intelligence, audit log, xlsx/csv export, cross-user isolation -> 43 passed / 2 failed (95.6%). Frontend: acceptance flow validated end to end on desktop + mobile: signup -> onboarding resume upload (PDF) with processing animation -> AI-extracted profile review (name/email/skills/education correct) -> save -> dashboard -> settings threshold 50 (persists) -> Start AI Job Search (16 jobs discovered/analyzed live) -> /jobs 16 scored cards with match rings, matched/missing skills, working platform/eligible filters and score-breakdown dialog -> Start Automation (queue moves QUEUED->PREPARING->SUBMITTED/ACTION_REQUIRED, live counters, audit log) -> pause/resume/stop all change state -> /applications live table with retry + manual status update (persists after refresh) -> Excel + CSV downloads -> /analytics charts -> /career intelligence -> refresh retains data -> logout clears token. No 5xx errors, no blocked/unclickable controls, no console errors other than expected 401 on bad login.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/login", "issue": "Brute-force lockout never triggers behind the ingress. Attempt counter is keyed on request.client.host (proxy pod IP), which rotates per request: DB showed identifiers '10.208.134.66:<email>' count=4 and '10.208.134.70:<email>' count=2 for the same 6 consecutive bad logins, so MAX_ATTEMPTS=5 is never reached. Key the counter on the email (optionally + X-Forwarded-For first hop)."},
+      {"endpoint": "PATCH /api/v1/settings", "issue": "No range validation: {\"min_match_score\": 500} is accepted with 200 and persisted. AutomationSettings should bound min_match_score (0-100), max_applications_per_day (1-200) and validate posted_within against the allowed enum."},
+      {"endpoint": "GET /api/v1/automation/status, POST /api/v1/automation/{pause,resume,stop}", "issue": "Pause/stop control flags and running tasks are held in module-level in-memory dicts (career/workflow.py _controls/_tasks). Works with the single uvicorn worker in preview, but any restart/multi-worker deployment loses control state and orphan workflows stay 'running'. Consider persisting control state in Mongo."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Dashboard / AppShell toasts", "issue": "Sonner toast renders top-right and overlaps the 'Start Automation' / 'Stop' header buttons for ~4s (button visually cut in screenshots). Clicks still register, but move toast position or add top offset.", "selector": "[data-testid=\"start-automation-btn\"]", "priority": "LOW"},
+      {"component": "Automation page", "issue": "Re-running automation when every eligible match already has an application (duplicate protection) shows 'Automation started' toast, then counters stay 0 and nothing happens - no feedback that there are no new jobs to apply. Also no workflow status pill on this page after the run completes (dashboard has Idle/Running/Completed badge).", "selector": "[data-testid=\"auto-start\"]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Job details dialog (/jobs View Details)", "issues": ["'MISSING SKILLS' column header is rendered even when the job has no missing skills, leaving an empty labelled area - hide the header when the list is empty."]},
+      {"screen": "Login page on mobile (390x844)", "issues": ["Screenshot taken right after load shows heading/labels at very low opacity/contrast (near-black on black) due to the fade-up entry animation; on slow devices this reads as unreadable text. Consider a higher starting opacity for animate-fade-up."]},
+      {"screen": "Onboarding profile review", "issues": ["'Work Authorization' field is always blank after extraction (not inferred and no placeholder/help text)."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/backend/tests/make_resume.py",
+    "/app/test_reports/pytest/pytest_auth_profile.xml",
+    "/app/test_reports/pytest/pytest_e2e.xml"
+  ],
+  "action_items": [
+    "Fix brute-force lockout keying (email-based, not proxy client IP) in backend/career/routers/auth.py - playbook requirement 'lockout after 5 fails' currently does not work.",
+    "Add value-range validation to AutomationSettings (min_match_score 0-100, max_applications_per_day, posted_within enum) so PATCH /api/v1/settings rejects invalid input with 422.",
+    "Add user feedback on Automation page when a run produces 0 new applications because all eligible matches were already applied (duplicate protection), and show the workflow status pill there.",
+    "Optional polish: move toast container so it does not overlap dashboard/automation header buttons; hide empty 'Missing skills' header in job dialog."
+  ],
+  "critical_code_review_comments": [
+    "career/workflow.py keeps pause/stop flags and asyncio task handles in process memory; a backend restart mid-run leaves the workflow doc in status 'running' forever and pause/resume silently no-ops. Persist control + reconcile stale 'running' workflows on startup.",
+    "auth.py rate limiting relies on request.client.host which behind Kubernetes ingress is a rotating proxy IP - same defect pattern would also break any future per-IP throttling.",
+    "PATCH /api/v1/preferences uses upsert:true on candidate_profiles with only 'profile.preferences' in $set; if no resume was ever uploaded this creates a profile doc with no user profile body (get /v1/profile then returns exists=True with profile=None-ish). Guard with an existence check.",
+    "applications.py list endpoints use .to_list(1000/2000) with no pagination; fine for the prototype but will need skip/limit for real volumes.",
+    "GET /api/v1/jobs loads all matches (find without projection excluding _id at line 29) - _id is not returned to the client because it is remapped, but adding {'_id': 0} would avoid shipping ObjectIds through the app layer."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (new)",
+    "/app/backend/tests/make_resume.py (new resume PDF/DOCX fixture generator)"
+  ],
+  "success_rate": {"backend": "95.6% (43/45)", "frontend": "100% of tested flows (2 cosmetic/UX issues, no blocking bugs)"},
+  "seed_data_creation": "Registered throwaway accounts TEST_*@example.com via API (resume/e2e/lock/dup) and one UI account TEST_ui_1787937142@example.com / Test1234! (has full profile, 16 matches, 13 applications). Resume fixtures generated at /app/test_reports/fixtures/demo_resume.pdf and .docx. Seeded demo@aicareer.dev / Demo1234! verified working.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "demo@aicareer.dev / Demo1234! (works, bcrypt $2b$ hash verified, httpOnly Secure SameSite=None cookies set on login, refresh + logout OK). UI test account: TEST_ui_1787937142@example.com / Test1234!",
+  "context_for_next_testing_agent": "Run `pytest /app/backend/tests/backend_test.py -v` (TestWorkflowE2E takes ~70s, run it with -n 0). Test fixtures: /app/backend/tests/make_resume.py generates a realistic PDF/DOCX resume (reportlab was pip-installed for this). Known remaining failures to re-check after fixes: TestHealthAndAuth::test_brute_force_lockout and TestResumeAndProfile::test_settings_invalid. Note discovery yields 16 (not 18) jobs because demo connectors keyword-filter on preferred_roles - expected. Only ~6-13 of the eligible matches become applications because of the posted_within window filter and duplicate protection - expected. ACTION_REQUIRED on linkedin/indeed and occasional FAILED are intentional demo behaviour. Frontend flakiness note: one earlier /profile save assertion failed once (name appeared unchanged after reload) but was not reproducible with an explicit expect_response wait on PATCH /api/v1/profile (200 + persisted) - treat as test timing, re-verify if reported by users.",
+  "flaky_tests": ["Playwright /profile save-and-reload assertion: failed 1 of 2 runs; PATCH verified 200 and persisted on the instrumented rerun."],
+  "rca_of_the_issue": "Login lockout RCA: db.login_attempts documents are keyed f'{request.client.host}:{email}'. Behind the k8s ingress, request.client.host is the proxy pod IP and varied across the 6 sequential requests (10.208.134.66 and 10.208.134.70 observed), splitting the counter (4 + 2) so count never reached MAX_ATTEMPTS=5 and no 429 was issued. Reproduction: POST /api/auth/login 6x with a wrong password for a fresh user -> all 401. Mitigation: key the lockout on the normalized email (and/or X-Forwarded-For first hop) and keep a TTL index on locked_until."
+}
