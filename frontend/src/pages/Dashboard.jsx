@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { formatApiError } from "../lib/api";
+import { useStream } from "../lib/useStream";
 import { toast } from "sonner";
 import {
   Search, Bot, Pause, Play, Square, Briefcase, Target, Send, Clock,
@@ -49,10 +50,14 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    load();
-    timer.current = setInterval(load, 1500);
-    return () => clearInterval(timer.current);
+    load(); // initial paint
   }, [load]);
+
+  // live updates over SSE (no polling)
+  useStream((d) => {
+    if (d.metrics) setMetrics(d.metrics);
+    setStatus({ discovery: d.discovery, automation: d.automation, control: d.control });
+  });
 
   const disc = status?.discovery;
   const auto = status?.automation;

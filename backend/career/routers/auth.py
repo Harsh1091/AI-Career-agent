@@ -1,15 +1,19 @@
 from fastapi import APIRouter, Request, Response, HTTPException, Depends
 from datetime import datetime, timezone, timedelta
 from bson import ObjectId
+import os
+import requests
 
 from ..database import db
-from ..models import RegisterInput, LoginInput
+from ..models import RegisterInput, LoginInput, now_iso
 from ..security import (
     hash_password, verify_password, create_access_token, create_refresh_token,
     decode_token, get_current_user,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+EMERGENT_SESSION_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
 MAX_ATTEMPTS = 5
 LOCK_MINUTES = 15
@@ -99,3 +103,42 @@ async def logout(response: Response, user: dict = Depends(get_current_user)):
 @router.get("/me")
 async def me(user: dict = Depends(get_current_user)):
     return user
+
+
+@router.post("/google/session")
+async def google_session(request: Request, response: Response):
+    """Exchange an Emergent OAuth session_id for our own JWT session.
+    Unifies Google login with the existing email/password JWT system."""
+    session_id = request.headers.get("X-Session-ID")
+    if not session_id:
+        try:
+            body = await request.json()
+            session_id = body.get("session_id")
+        except Exception:
+            session_id = None
+    if not session_id:
+        raise HTTPException(status_code=400, detail="Missing session_id")
+    try:
+        r = requests.get(EMERGENT_SESSION_URL, headers={"X-Session-ID": session_id}, timeout=20)
+        r.raise_for_status()
+        data = r.json()
+    except Exception:
+        raise HTTPException(status_code=401, detail="Google session verification failed")
+
+    email = (data.get("email") or "").lower().strip()
+    if not email:
+        raise HTTPException(status_code=401, detail="No email from Google")
+    user = await db.users.find_one({"email": email})
+    if user is None:
+        doc = {"email": email, "name": data.get("name", ""), "picture": data.get("picture", ""),
+               "role": "user", "auth_provider": "google", "created_at": now_iso()}
+        res = await db.users.insert_one(doc)
+        doc["_id"] = res.inserted_id
+        user = doc
+    else:
+        await db.users.update_one({"_id": user["_id"]},
+            {"$set": {"picture": data.get("picture", user.get("picture", "")), "auth_provider": user.get("auth_provider", "google")}})
+    uid = str(user["_id"])
+    access, refresh = create_access_token(uid, email), create_refresh_token(uid)
+    _set_cookies(response, access, refresh)
+    return {"user": _public(user), "access_token": access, "token_type": "bearer"}

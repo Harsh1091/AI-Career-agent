@@ -8,6 +8,11 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const check = useCallback(async () => {
+    // If returning from Google OAuth, let AuthCallback exchange the session first.
+    if (typeof window !== "undefined" && window.location.hash?.includes("session_id=")) {
+      setLoading(false);
+      return;
+    }
     const token = localStorage.getItem("token");
     if (!token) {
       setUser(false);
@@ -43,6 +48,13 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const googleSession = async (sessionId) => {
+    const { data } = await api.post("/auth/google/session", { session_id: sessionId });
+    localStorage.setItem("token", data.access_token);
+    setUser(data.user);
+    return data.user;
+  };
+
   const logout = async () => {
     try { await api.post("/auth/logout"); } catch {}
     localStorage.removeItem("token");
@@ -50,7 +62,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, formatApiError }}>
+    <AuthContext.Provider value={{ user, loading, login, register, googleSession, logout, formatApiError }}>
       {children}
     </AuthContext.Provider>
   );

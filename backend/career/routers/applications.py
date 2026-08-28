@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, Query
+from fastapi.responses import StreamingResponse
 from collections import Counter
+import asyncio
+import json
 
 from ..database import db
-from ..security import get_current_user
+from ..security import get_current_user, decode_token
 from .. import workflow
 from ..export import to_xlsx, to_csv
 
@@ -107,13 +110,11 @@ async def set_application_status(app_id: str, payload: dict, user: dict = Depend
 
 
 # ---------------- Dashboard + analytics ----------------
-@router.get("/dashboard")
-async def dashboard(user: dict = Depends(get_current_user)):
-    uid = user["id"]
+async def _dashboard_metrics(uid: str) -> dict:
     total_jobs = await db.jobs.count_documents({})
     discovered = await db.job_matches.count_documents({"candidate_id": uid})
     matching = await db.job_matches.count_documents({"candidate_id": uid, "eligible": True})
-    apps = await db.applications.find({"candidate_id": uid}, {"_id": 0}).to_list(2000)
+    apps = await db.applications.find({"candidate_id": uid}, {"_id": 0, "status": 1}).to_list(2000)
     by_status = Counter(a["status"] for a in apps)
     submitted = by_status.get("SUBMITTED", 0) + by_status.get("INTERVIEW", 0) + by_status.get("OFFER", 0)
     pending = by_status.get("QUEUED", 0) + by_status.get("PREPARING", 0) + by_status.get("READY", 0) + by_status.get("SUBMITTING", 0)
@@ -130,6 +131,39 @@ async def dashboard(user: dict = Depends(get_current_user)):
         "offers": by_status.get("OFFER", 0),
         "status_breakdown": dict(by_status),
     }
+
+
+@router.get("/dashboard")
+async def dashboard(user: dict = Depends(get_current_user)):
+    return await _dashboard_metrics(user["id"])
+
+
+@router.get("/stream")
+async def stream(token: str = Query(...)):
+    """Server-Sent Events: pushes live workflow status + dashboard metrics.
+    Auth via query token because EventSource cannot send headers."""
+    try:
+        payload = decode_token(token)
+        if payload.get("type") != "access":
+            raise ValueError("bad type")
+        uid = payload["sub"]
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    async def gen():
+        while True:
+            try:
+                disc = await db.workflows.find_one({"user_id": uid, "type": "discovery"}, {"_id": 0})
+                auto = await db.workflows.find_one({"user_id": uid, "type": "automation"}, {"_id": 0})
+                metrics = await _dashboard_metrics(uid)
+                data = {"discovery": disc, "automation": auto, "metrics": metrics, "control": workflow._ctrl(uid)}
+                yield f"data: {json.dumps(data, default=str)}\n\n"
+            except Exception:
+                yield 'data: {"error": true}\n\n'
+            await asyncio.sleep(1)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"})
 
 
 @router.get("/analytics")

@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import api, { formatApiError } from "../lib/api";
+import { useStream } from "../lib/useStream";
 import { StatusBadge, PLATFORM_META } from "../components/StatusBadge";
 import { toast } from "sonner";
 import { Bot, Play, Pause, Square, Loader2, ShieldCheck, ScrollText } from "lucide-react";
@@ -28,9 +29,12 @@ export default function Automation() {
   useEffect(() => {
     load();
     api.get("/v1/connectors").then((r) => setConnectors(r.data.connectors)).catch(() => {});
-    timer.current = setInterval(load, 1500);
-    return () => clearInterval(timer.current);
   }, [load]);
+
+  useStream((d) => {
+    setStatus({ discovery: d.discovery, automation: d.automation, control: d.control });
+    load(); // refresh live queue + audit log
+  });
 
   const auto = status?.automation;
   const running = auto?.status === "running";

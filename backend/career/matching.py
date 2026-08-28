@@ -58,7 +58,7 @@ def _edu_rank(profile: CandidateProfile) -> int:
     return best
 
 
-def compute_match(profile: CandidateProfile, job: dict, weights: dict | None = None) -> dict:
+def compute_match(profile: CandidateProfile, job: dict, weights: dict | None = None, tailored_text: str = "") -> dict:
     w = weights or DEFAULT_WEIGHTS
     cand_skills = _profile_skills(profile)
     job_skills = _norm(job.get("skills", []))
@@ -69,8 +69,11 @@ def compute_match(profile: CandidateProfile, job: dict, weights: dict | None = N
 
     # 1. skill match
     skill_score = (len(job_skills & cand_skills) / len(job_skills)) if job_skills else 0.5
-    # 2. semantic similarity
-    semantic = embeddings.cosine(embeddings.embed(profile_to_text(profile)), embeddings.embed(job_to_text(job)))
+    # 2. semantic similarity (tailored resume text, if provided, improves alignment)
+    prof_text = profile_to_text(profile)
+    if tailored_text:
+        prof_text = prof_text + " " + tailored_text
+    semantic = embeddings.cosine(embeddings.embed(prof_text), embeddings.embed(job_to_text(job)))
     semantic = min(1.0, semantic * 1.6)  # scale, bag-of-words tends low
     # 3. experience
     cand_years = profile.total_experience_years

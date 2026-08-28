@@ -6,7 +6,7 @@ import { PLATFORM_META } from "../components/StatusBadge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { toast } from "sonner";
-import { Search, SlidersHorizontal, Loader2, Briefcase } from "lucide-react";
+import { Search, SlidersHorizontal, Loader2, Briefcase, Wand2, ArrowRight } from "lucide-react";
 
 const PLATFORMS = ["", "linkedin", "naukri", "indeed", "greenhouse", "lever"];
 
@@ -14,6 +14,8 @@ export default function Jobs() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
+  const [tailor, setTailor] = useState(null);
+  const [tailoring, setTailoring] = useState(false);
   const [filters, setFilters] = useState({ platform: "", remote: "", min_score: 0, role: "", posted_within: "", only_matches: false });
 
   const load = useCallback(async () => {
@@ -35,6 +37,18 @@ export default function Jobs() {
   const runSearch = async () => {
     try { await api.post("/v1/jobs/search"); toast.success("Job search started — results appear shortly"); setTimeout(load, 2500); }
     catch { toast.error("Could not start search"); }
+  };
+
+  const openJob = (j) => { setSelected(j); setTailor(null); };
+
+  const doTailor = async () => {
+    setTailoring(true);
+    try {
+      const { data } = await api.post("/v1/resumes/tailor", { job_id: selected.id });
+      setTailor(data);
+      toast.success(`Optimized match: ${data.original_score}% → ${data.optimized_score}%`);
+    } catch { toast.error("Tailoring failed"); }
+    finally { setTailoring(false); }
   };
 
   return (
@@ -86,7 +100,7 @@ export default function Jobs() {
         </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-5">
-          {jobs.map((job) => <JobCard key={job.id} job={job} onView={setSelected} />)}
+          {jobs.map((job) => <JobCard key={job.id} job={job} onView={openJob} />)}
         </div>
       )}
 
@@ -127,6 +141,30 @@ export default function Jobs() {
                   <div>
                     <p className="text-xs uppercase tracking-wider text-amber-500/80 font-semibold mb-2">Missing skills</p>
                     <div className="flex flex-wrap gap-1.5">{selected.missing_skills.map((s) => <span key={s} className="text-xs px-2 py-1 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/20">{s}</span>)}</div>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-6 border-t border-white/10 pt-5">
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                  <div>
+                    <p className="font-heading font-semibold text-white flex items-center gap-2"><Wand2 className="h-4 w-4 text-indigo-400" /> AI Tailored Resume</p>
+                    <p className="text-xs text-zinc-500 mt-1">Rewrite your resume for this role to lift the match score.</p>
+                  </div>
+                  <button data-testid="tailor-resume-btn" onClick={doTailor} disabled={tailoring}
+                    className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-sm font-medium px-4 py-2.5 rounded-full transition-colors">
+                    {tailoring ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Tailor Resume
+                  </button>
+                </div>
+                {tailor && (
+                  <div className="mt-4 animate-fade-up" data-testid="tailor-result">
+                    <div className="flex items-center gap-3 mb-3 text-sm">
+                      <span className="font-mono px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-zinc-300">{tailor.original_score}%</span>
+                      <ArrowRight className="h-4 w-4 text-zinc-500" />
+                      <span className="font-mono px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">{tailor.optimized_score}%</span>
+                      {tailor.optimized_score > tailor.original_score && <span className="text-xs text-emerald-400">+{tailor.optimized_score - tailor.original_score}% match</span>}
+                    </div>
+                    <pre className="whitespace-pre-wrap text-sm text-zinc-300 bg-black/40 border border-white/10 rounded-xl p-4 max-h-64 overflow-y-auto font-sans">{tailor.tailored_resume}</pre>
                   </div>
                 )}
               </div>

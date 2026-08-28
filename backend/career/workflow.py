@@ -14,7 +14,7 @@ from .models import CandidateProfile, AutomationSettings, new_id, now_iso
 from .matching import compute_match
 from .connectors.registry import all_connectors, get_connector
 from .connectors.base import Capability, SubmitResult
-from .ai.agents import generate_cover_letter
+from .ai.agents import generate_cover_letter, tailor_resume
 
 logger = logging.getLogger("career.workflow")
 
@@ -157,6 +157,7 @@ async def run_automation(user_id: str):
     _ctrl(user_id).update({"stopped": False, "paused": False})
     profile = await _load_profile(user_id)
     settings = await _load_settings(user_id)
+    weights = await _load_weights()
     if not profile:
         await _update_workflow(user_id, "automation", {"status": "error", "error": "No profile"})
         return
@@ -224,6 +225,16 @@ async def run_automation(user_id: str):
             # PREPARING
             await _set_status(app_id, user_id, "PREPARING", "Preparing application")
             counters["prepared"] += 1
+            # Optional: tailor resume for this job and re-score (lift match)
+            if settings.auto_tailored_resume:
+                tailored = await tailor_resume(profile, job, f"tailor-{app_id}")
+                after = compute_match(profile, job, weights, tailored_text=tailored)
+                optimized = max(m["match_score"], after["match_score"])
+                await db.applications.update_one({"id": app_id}, {"$set": {
+                    "resume_used": "Tailored (AI)", "tailored_resume": tailored,
+                    "original_match_score": m["match_score"], "match_score": optimized}})
+                await _event(app_id, user_id, "PREPARING",
+                             f"Tailored resume generated — match {m['match_score']}% → {optimized}%")
             cover = ""
             if settings.auto_cover_letter:
                 cover = await generate_cover_letter(profile, job, f"cover-{app_id}")

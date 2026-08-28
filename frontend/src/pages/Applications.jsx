@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import api, { API_BASE } from "../lib/api";
+import { useStream } from "../lib/useStream";
 import { StatusBadge, PLATFORM_META } from "../components/StatusBadge";
 import { toast } from "sonner";
 import { Download, RotateCw, ListChecks, FileSpreadsheet, Loader2 } from "lucide-react";
@@ -25,9 +26,14 @@ export default function Applications() {
 
   useEffect(() => {
     load();
-    timer.current = setInterval(load, 2000);
+    timer.current = setInterval(load, 6000); // slow fallback for manual status changes
     return () => clearInterval(timer.current);
   }, [load]);
+
+  useStream((d) => {
+    const st = d.automation?.status;
+    if (st === "running" || d.control?.paused) load(); // refresh live during a run
+  });
 
   const retry = async (id) => {
     try { await api.post(`/v1/applications/${id}/retry`); toast.success("Retry triggered"); load(); }

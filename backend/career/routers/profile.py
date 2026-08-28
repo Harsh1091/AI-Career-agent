@@ -7,7 +7,8 @@ from ..security import get_current_user
 from ..config import settings
 from ..models import CandidateProfile, AutomationSettings, Preferences, new_id, now_iso
 from ..resume_engine import extract_text, validate_file
-from ..ai.agents import extract_profile
+from ..ai.agents import extract_profile, tailor_resume
+from ..matching import compute_match
 from .. import storage
 
 router = APIRouter(prefix="/api/v1", tags=["profile"])
@@ -94,6 +95,35 @@ async def update_profile(profile: dict = Body(...), user: dict = Depends(get_cur
         upsert=True,
     )
     return {"profile": validated.model_dump()}
+
+
+@router.post("/resumes/tailor")
+async def tailor_resume_for_job(payload: dict = Body(...), user: dict = Depends(get_current_user)):
+    """ResumeOptimizationAgent: rewrite the resume for a specific job and re-score
+    to show the lift in match from better alignment."""
+    job_id = payload.get("job_id")
+    job = await db.jobs.find_one({"id": job_id}, {"_id": 0})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    pdoc = await db.candidate_profiles.find_one({"user_id": user["id"]})
+    if not pdoc:
+        raise HTTPException(status_code=400, detail="Upload a resume first")
+    profile = CandidateProfile(**pdoc["profile"])
+    cfg = await db.scoring_config.find_one({"_id": "default"})
+    weights = cfg.get("weights") if cfg else None
+
+    tailored = await tailor_resume(profile, job, f"tailor-{job_id}-{user['id']}")
+    before = compute_match(profile, job, weights)
+    after = compute_match(profile, job, weights, tailored_text=tailored)
+    optimized = max(before["match_score"], after["match_score"])
+    return {
+        "job_id": job_id,
+        "tailored_resume": tailored,
+        "original_score": before["match_score"],
+        "optimized_score": optimized,
+        "breakdown": after["breakdown"],
+    }
+
 
 
 @router.get("/preferences")

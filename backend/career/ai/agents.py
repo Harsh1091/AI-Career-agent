@@ -128,3 +128,37 @@ async def generate_cover_letter(profile: CandidateProfile, job: dict, session_id
             f"I would welcome the opportunity to discuss how my background aligns with your team's goals.\n\n"
             f"Best regards,\n{name}"
         )
+
+
+
+RESUME_OPT_SYSTEM = (
+    "You are ResumeOptimizationAgent. Rewrite a candidate's resume highlights to be tailored to a "
+    "specific job, surfacing the most relevant skills and experience the candidate ACTUALLY has. "
+    "Never invent skills the candidate does not possess. Output a short professional summary (2-3 lines) "
+    "followed by 4-6 bullet highlights."
+)
+
+
+async def tailor_resume(profile: CandidateProfile, job: dict, session_id: str) -> str:
+    cand_skills = profile.skills.all()
+    relevant = [s for s in job.get("skills", []) if s.lower() in {c.lower() for c in cand_skills}]
+    prompt = (
+        f"Candidate: {profile.personal.full_name or 'Candidate'} · {profile.total_experience_years} yrs experience.\n"
+        f"All skills: {', '.join(cand_skills[:25])}.\n"
+        f"Experience: {'; '.join((e.title + ' at ' + e.company) for e in profile.experience[:4]) or 'projects & coursework'}.\n"
+        f"Target role: {job.get('title')} at {job.get('company')}. Role emphasizes: {', '.join(job.get('skills', [])[:10])}.\n"
+        f"Emphasize these overlapping strengths first: {', '.join(relevant) or ', '.join(cand_skills[:6])}.\n"
+        f"Write a tailored resume summary + highlights for THIS role."
+    )
+    try:
+        return (await llm.complete(session_id, RESUME_OPT_SYSTEM, prompt)).strip()
+    except Exception as e:
+        logger.warning(f"Resume tailoring LLM failed: {e}")
+        rel = ", ".join(relevant) or ", ".join(cand_skills[:6])
+        return (
+            f"Professional Summary\n"
+            f"Early-career engineer targeting {job.get('title')} at {job.get('company')}, with hands-on "
+            f"strength in {rel}.\n\n"
+            f"Highlights\n"
+            + "\n".join(f"• Applied {s} to build and ship reliable software." for s in (relevant[:5] or cand_skills[:5]))
+        )

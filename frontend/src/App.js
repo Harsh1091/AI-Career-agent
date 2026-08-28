@@ -1,10 +1,11 @@
 import "@/App.css";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/AppShell";
 import Landing from "@/pages/Landing";
 import { Login, Signup } from "@/pages/Auth";
+import AuthCallback from "@/pages/AuthCallback";
 import Onboarding from "@/pages/Onboarding";
 import Profile from "@/pages/Profile";
 import Dashboard from "@/pages/Dashboard";
@@ -38,6 +39,9 @@ function PublicOnly({ children }) {
 }
 
 function AppRoutes() {
+  const location = useLocation();
+  // Detect Google OAuth callback synchronously (before protected routes run).
+  if (location.hash?.includes("session_id=")) return <AuthCallback />;
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
